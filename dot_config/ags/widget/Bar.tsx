@@ -267,7 +267,7 @@ function Workspaces() {
                         class={isFocused.as(focused => focused ? "active" : "")}
                         valign={Gtk.Align.CENTER}
                         onClicked={() => {
-                            execAsync(`hyprctl dispatch workspace ${id}`).catch(print)
+                            execAsync(["hyprctl", "dispatch", `hl.dsp.focus({ workspace = ${id} })`]).catch(print)
                         }}
                     >
                         <box spacing={3} vertical={false} valign={Gtk.Align.CENTER}>
@@ -489,9 +489,38 @@ function KeyboardBacklight() {
     )
 }
 
+// Ruta absoluta (no ~/.local/bin) para que funcione en todos los usuarios sin re-ejecutar install.sh
+const IDLE_TOGGLE = "/opt/dotfiles/local_bin/idle-toggle.sh"
+
+function IdleInhibitor() {
+    const [status, setStatus] = createState("off")
+
+    const updateStatus = () => {
+        execAsync([IDLE_TOGGLE, "--status"])
+            .then(out => setStatus(out.trim()))
+            .catch(print)
+    }
+
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => { updateStatus(); return false })
+
+    return (
+        <button
+            name="custom-idle-inhibitor"
+            class={status.as(s => s === "on" ? "" : "off")}
+            tooltipText={status.as(s => s === "on"
+                ? "Cafeína activa: la pantalla no se apaga en reposo"
+                : "Cafeína inactiva: la pantalla se atenúa y apaga en reposo")}
+            onClicked={() => execAsync([IDLE_TOGGLE, "--toggle"]).then(updateStatus).catch(print)}
+        >
+            <label label={status.as(s => s === "on" ? "󰅶" : "󰾪")} />
+        </button>
+    )
+}
+
 function UtilsIsland() {
     return (
         <box name="island-utils" spacing={6} vertical={false} valign={Gtk.Align.CENTER}>
+            <IdleInhibitor />
             <MonitorToggle />
             <SuperDrag />
             <KeyboardBacklight />
@@ -1404,26 +1433,238 @@ export function AudioDashboard(gdkmonitor: Gdk.Monitor) {
     )
 }
 
+/* ── Wi-Fi section: full list, inline password, retry on bad saved password ── */
+const WIFI_CONNECT_SCRIPT = `
+ssid="$1"; pw="$2"
+if [ -n "$pw" ]; then
+    nmcli connection delete id "$ssid" >/dev/null 2>&1
+    exec nmcli device wifi connect "$ssid" password "$pw"
+fi
+if nmcli -g NAME connection show | grep -Fxq "$ssid"; then
+    exec nmcli connection up id "$ssid"
+fi
+exec nmcli device wifi connect "$ssid"
+`
+
+function signalIcon(strength: number) {
+    if (strength >= 75) return "󰤨"
+    if (strength >= 50) return "󰤥"
+    if (strength >= 25) return "󰤢"
+    return "󰤟"
+}
+
+function WifiSection({ state }: { state: MonitorState }) {
+    const wifi = network.wifi
+    const wifiEnabled = createBinding(wifi, "enabled")
+    const scanning = createBinding(wifi, "scanning")
+    const activeAP = createBinding(wifi, "activeAccessPoint")
+    const accessPoints = createBinding(wifi, "accessPoints")
+
+    const [saved, setSaved] = createState<string[]>([])
+    const [selected, setSelected] = createState<string | null>(null)
+    const [status, setStatus] = createState<{ ssid: string, kind: "connecting" | "error", msg: string } | null>(null)
+    let password = ""
+    let pwEntry: Gtk.Entry | null = null
+
+    const refreshSaved = () => {
+        execAsync(["nmcli", "-g", "NAME,TYPE", "connection", "show"])
+            .then(out => setSaved(out.split("\n")
+                .filter(l => l.endsWith(":802-11-wireless"))
+                .map(l => l.slice(0, -":802-11-wireless".length).replace(/\\:/g, ":"))))
+            .catch(print)
+    }
+
+    const refresh = () => {
+        refreshSaved()
+        if (wifi.enabled) wifi.scan()
+    }
+
+    // One row per SSID (strongest BSSID), connected network first
+    const networks = createComputed(() => {
+        const active = activeAP()
+        const best = new Map<string, any>()
+        for (const ap of accessPoints() || []) {
+            if (!ap.ssid) continue
+            const prev = best.get(ap.ssid)
+            if (!prev || ap.strength > prev.strength) best.set(ap.ssid, ap)
+        }
+        if (active?.ssid) best.set(active.ssid, active)
+        return [...best.values()]
+            .map(ap => ({ ap, connected: !!active && ap.ssid === active.ssid }))
+            .sort((a, b) => Number(b.connected) - Number(a.connected) || b.ap.strength - a.ap.strength)
+    })
+
+    const connect = (ssid: string, pw = "") => {
+        setStatus({ ssid, kind: "connecting", msg: "Conectando…" })
+        execAsync(["bash", "-c", WIFI_CONNECT_SCRIPT, "_", ssid, pw])
+            .then(() => {
+                setStatus(null)
+                setSelected(null)
+                password = ""
+                refreshSaved()
+            })
+            .catch(err => {
+                const needsPw = /secret|password|psk|802-11-wireless-security/i.test(String(err))
+                setStatus({ ssid, kind: "error", msg: needsPw ? "Contraseña incorrecta o requerida" : "No se pudo conectar" })
+                if (needsPw) setSelected(ssid)
+            })
+    }
+
+    const onRowClicked = (ap: any) => {
+        if (ap.requiresPassword && !saved().includes(ap.ssid)) {
+            setStatus(null)
+            setSelected(selected() === ap.ssid ? null : ap.ssid)
+        } else {
+            setSelected(null)
+            connect(ap.ssid)
+        }
+    }
+
+    return (
+        <box
+            class="conn-section"
+            vertical={true}
+            spacing={8}
+            onRealize={() => {
+                refresh()
+                state.connVisible.subscribe(() => { if (state.connVisible()) refresh() })
+            }}
+        >
+            <box vertical={false} valign={Gtk.Align.CENTER} spacing={6}>
+                <label class="section-title" label="WI-FI NETWORK" />
+                <box hexpand={true} />
+                <button class="wifi-refresh-btn" tooltipText="Buscar redes" onClicked={refresh}>
+                    <label label={scanning.as(s => s ? "󱍸" : "󰑐")} />
+                </button>
+                <button
+                    class={wifiEnabled.as(enabled => enabled ? "toggle-btn active" : "toggle-btn")}
+                    onClicked={() => { wifi.enabled = !wifi.enabled }}
+                >
+                    <label label={wifiEnabled.as(enabled => enabled ? "ON" : "OFF")} />
+                </button>
+            </box>
+
+            <With value={wifiEnabled}>
+                {enabled => enabled ? (
+                    <box vertical={true} spacing={6}>
+                        <With value={activeAP}>
+                            {ap => ap ? <box /> : (
+                                <label class="conn-status" label="Sin conexión — elige una red" halign={Gtk.Align.START} />
+                            )}
+                        </With>
+
+                        {/* Network list */}
+                        <scrollable
+                            class="wifi-scroll"
+                            hscroll={Gtk.PolicyType.NEVER}
+                            vscroll={Gtk.PolicyType.AUTOMATIC}
+                            heightRequest={240}
+                        >
+                            <box class="device-list" vertical={true} spacing={2}>
+                                <With value={networks}>
+                                    {list => list.length > 0 ? (
+                                        <box vertical={true} spacing={2}>
+                                            {list.map(({ ap, connected }) => {
+                                                const isSaved = saved.as(s => s.includes(ap.ssid))
+                                                const rowStatus = status.as(s => s && s.ssid === ap.ssid ? s : null)
+                                                return (
+                                                    <button
+                                                        class={selected.as(s => connected ? "device-btn wifi-row connected" : s === ap.ssid ? "device-btn wifi-row active" : "device-btn wifi-row")}
+                                                        onClicked={() => { if (!connected) onRowClicked(ap) }}
+                                                    >
+                                                        <box spacing={10} vertical={false} valign={Gtk.Align.CENTER}>
+                                                            <label class="wifi-signal" label={signalIcon(ap.strength)} />
+                                                            <box vertical={true} hexpand={true}>
+                                                                <label label={ap.ssid} halign={Gtk.Align.START} truncate />
+                                                                <label
+                                                                    class={rowStatus.as(s => s?.kind === "error" ? "wifi-sub error" : "wifi-sub")}
+                                                                    halign={Gtk.Align.START}
+                                                                    label={createComputed(() => {
+                                                                        const s = rowStatus()
+                                                                        if (s) return s.msg
+                                                                        const band = ap.frequency > 4000 ? "5 GHz" : "2.4 GHz"
+                                                                        if (connected) return `Conectado · ${band}`
+                                                                        return isSaved() ? `Guardada · ${band}` : band
+                                                                    })}
+                                                                />
+                                                            </box>
+                                                            <label class="conn-status" label={`${ap.strength}%`} />
+                                                            {connected ? (
+                                                                <button
+                                                                    class="wifi-disconnect-btn"
+                                                                    tooltipText="Desconectar"
+                                                                    onClicked={() => execAsync(["nmcli", "device", "disconnect", "wlan0"]).catch(print)}
+                                                                >
+                                                                    <label label="󰖪" />
+                                                                </button>
+                                                            ) : (
+                                                                <label class="wifi-lock" label={ap.requiresPassword ? "󰌾" : "󰿆"} />
+                                                            )}
+                                                        </box>
+                                                    </button>
+                                                )
+                                            })}
+                                        </box>
+                                    ) : (
+                                        <label class="conn-status" label={scanning.as(s => s ? "Buscando redes…" : "No se encontraron redes")} />
+                                    )}
+                                </With>
+                            </box>
+                        </scrollable>
+
+                        {/* Inline password form */}
+                        <With value={selected}>
+                            {ssid => ssid ? (
+                                <box class="wifi-pw-card" vertical={true} spacing={8}>
+                                    <label class="conn-status" label={`Contraseña para «${ssid}»`} halign={Gtk.Align.START} />
+                                    <box spacing={6} vertical={false} valign={Gtk.Align.CENTER}>
+                                        <entry
+                                            class="wifi-pw-entry"
+                                            placeholderText="Contraseña"
+                                            visibility={false}
+                                            hexpand={true}
+                                            onChanged={(self) => { password = self.text }}
+                                            onActivate={() => { if (password) connect(ssid, password) }}
+                                            onRealize={(self) => { pwEntry = self; self.grab_focus() }}
+                                        />
+                                        <button
+                                            class="wifi-eye-btn"
+                                            tooltipText="Mostrar / ocultar"
+                                            onClicked={(self) => {
+                                                if (!pwEntry) return
+                                                pwEntry.visibility = !pwEntry.visibility
+                                                ;(self.get_child() as Gtk.Label).label = pwEntry.visibility ? "󰈉" : "󰈈"
+                                            }}
+                                        >
+                                            <label label="󰈈" />
+                                        </button>
+                                    </box>
+                                    <box spacing={6} vertical={false} homogeneous={true}>
+                                        <button class="action-btn" onClicked={() => { setSelected(null); setStatus(null); password = "" }}>
+                                            <label label="Cancelar" />
+                                        </button>
+                                        <button class="action-btn wifi-connect-btn" onClicked={() => { if (password) connect(ssid, password) }}>
+                                            <label label="Conectar" />
+                                        </button>
+                                    </box>
+                                </box>
+                            ) : <box />}
+                        </With>
+                    </box>
+                ) : (
+                    <label class="conn-status" label="Wi-Fi está apagado" halign={Gtk.Align.START} />
+                )}
+            </With>
+        </box>
+    )
+}
+
 /* ── Connectivity Dashboard independent floating window ── */
 export function ConnectivityDashboard(gdkmonitor: Gdk.Monitor) {
     const { TOP } = Astal.WindowAnchor
     const state = getMonitorState(gdkmonitor)
 
     if (!network || !network.wifi || !bluetooth) return <box />
-
-    const wifi = network.wifi
-    const wifiEnabled = createBinding(wifi, "enabled")
-    const activeAP = createBinding(wifi, "activeAccessPoint")
-    const accessPoints = createBinding(wifi, "accessPoints")
-
-    const sortedAPs = createComputed(() => {
-        const list = accessPoints() || []
-        const active = activeAP()
-        return list
-            .filter(ap => ap.ssid && (!active || ap.ssid !== active.ssid))
-            .sort((a, b) => b.strength - a.strength)
-            .slice(0, 4)
-    })
 
     const btEnabled = createBinding(bluetooth, "isPowered")
     const [btDevices, setBtDevices] = createState(bluetooth.devices || [])
@@ -1466,80 +1707,7 @@ export function ConnectivityDashboard(gdkmonitor: Gdk.Monitor) {
                 <box class="dashboard-separator" />
 
                 {/* ── WI-FI SECTION ── */}
-                <box class="conn-section" vertical={true} spacing={8}>
-                    <box vertical={false} valign={Gtk.Align.CENTER}>
-                        <label class="section-title" label="WI-FI NETWORK" />
-                        <box hexpand={true} />
-                        <button
-                            class={wifiEnabled.as(enabled => enabled ? "toggle-btn active" : "toggle-btn")}
-                            onClicked={() => { wifi.enabled = !wifi.enabled }}
-                        >
-                            <label label={wifiEnabled.as(enabled => enabled ? "ON" : "OFF")} />
-                        </button>
-                    </box>
-
-                    {/* Current SSID info */}
-                    <With value={wifiEnabled}>
-                        {enabled => enabled ? (
-                            <box vertical={true} spacing={6}>
-                                <With value={activeAP}>
-                                    {ap => ap ? (
-                                        <box class="active-connection" spacing={8} vertical={false} valign={Gtk.Align.CENTER}>
-                                            <label class="conn-icon connected" label="󰤨" />
-                                            <box vertical={true}>
-                                                <label class="conn-name connected" label={ap.ssid || "Connected"} halign={Gtk.Align.START} />
-                                                <label class="conn-status" label={`${ap.strength}% strength`} halign={Gtk.Align.START} />
-                                            </box>
-                                        </box>
-                                    ) : (
-                                        <label class="conn-status" label="Not Connected" halign={Gtk.Align.START} />
-                                    )}
-                                </With>
-
-                                {/* AP scan list */}
-                                <box class="device-list" vertical={true} spacing={4}>
-                                    <With value={sortedAPs}>
-                                        {list => (
-                                            <box vertical={true} spacing={4}>
-                                                {(list || []).map(ap => (
-                                                    <button
-                                                        class="device-btn"
-                                                        onClicked={() => {
-                                                            execAsync(["nmcli", "device", "wifi", "connect", ap.ssid]).catch(print)
-                                                        }}
-                                                    >
-                                                        <box spacing={8} vertical={false} valign={Gtk.Align.CENTER}>
-                                                            <label label="󰤢" />
-                                                            <label label={ap.ssid} />
-                                                            <box hexpand={true} />
-                                                            <label class="conn-status" label={`${ap.strength}%`} />
-                                                        </box>
-                                                    </button>
-                                                ))}
-                                            </box>
-                                        )}
-                                    </With>
-                                </box>
-                            </box>
-                        ) : (
-                            <label class="conn-status" label="Wi-Fi is disabled" halign={Gtk.Align.START} />
-                        )}
-                    </With>
-
-                    {/* Footer WiFi action */}
-                    <button
-                        class="action-btn"
-                        onClicked={() => {
-                            state.setConnVisible(false)
-                            execAsync("rofi-wifi-menu").catch(print)
-                        }}
-                    >
-                        <box spacing={6} vertical={false} valign={Gtk.Align.CENTER} halign={Gtk.Align.CENTER}>
-                            <label label="󰤨" />
-                            <label label="More Wi-Fi Networks..." />
-                        </box>
-                    </button>
-                </box>
+                <WifiSection state={state} />
 
                 <box class="dashboard-separator" />
 

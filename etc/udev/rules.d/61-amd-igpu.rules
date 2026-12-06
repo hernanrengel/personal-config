@@ -1,0 +1,4 @@
+# Nombre fijo para la Radeon 890M (los /dev/dri/cardN cambian entre arranques).
+# Hyprland usa solo esta GPU (AQ_DRM_DEVICES en hyprland.lua), así una caída de la
+# NVIDIA del bus PCIe no tumba la sesión.
+KERNEL=="card*", KERNELS=="0000:65:00.0", SUBSYSTEM=="drm", SUBSYSTEMS=="pci", SYMLINK+="dri/amd-igpu"

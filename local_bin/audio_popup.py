@@ -3,7 +3,7 @@ import gi, subprocess, re
 gi.require_version("Gtk", "3.0")
 gi.require_version("GtkLayerShell", "0.1")
 import os, signal
-PIDFILE = "/tmp/audio_popup.pid"
+PIDFILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "audio_popup.pid")
 def cleanup(*_):
     try: os.remove(PIDFILE)
     except Exception: pass

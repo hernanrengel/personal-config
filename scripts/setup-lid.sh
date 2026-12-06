@@ -19,7 +19,7 @@ sudo tee /usr/lib/systemd/system-sleep/hypr-dpms.sh > /dev/null << 'EOF'
 if [ "$1" = "post" ]; then
     sleep 1
     INSTANCE=$(ls /tmp/hypr/ 2>/dev/null | head -1)
-    [ -n "$INSTANCE" ] && HYPRLAND_INSTANCE_SIGNATURE="$INSTANCE" hyprctl dispatch dpms on 2>/dev/null || true
+    [ -n "$INSTANCE" ] && HYPRLAND_INSTANCE_SIGNATURE="$INSTANCE" hyprctl dispatch "hl.dsp.dpms({ action = 'on' })" 2>/dev/null || true
 fi
 EOF
 sudo chmod +x /usr/lib/systemd/system-sleep/hypr-dpms.sh

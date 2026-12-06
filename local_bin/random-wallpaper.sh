@@ -141,8 +141,8 @@ fi
 wal -n -q -i "$PIC" 2>&1 | grep -v "convert command is deprecated" >&2 || true
 
 # Bordes de Hyprland desde la paleta pywal:
-#  - escribe el archivo cacheado (lo sourcea hyprland.conf al reiniciar)
-#  - y lo aplica en vivo con hyprctl (sin reload completo)
+#  - escribe el archivo cacheado (lo carga hyprland.lua al iniciar)
+#  - y lo aplica en vivo con hyprctl eval (sin reload completo)
 if [ -f "$HOME/.cache/wal/colors.sh" ]; then
     # colors.sh (pywal) hace `export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS ..."`.
     # Con `set -u` y FZF_DEFAULT_OPTS sin definir (caso normal desde Hyprland/
@@ -151,19 +151,17 @@ if [ -f "$HOME/.cache/wal/colors.sh" ]; then
     set +u
     . "$HOME/.cache/wal/colors.sh"
     set -u
-    cat > "$HOME/.cache/wal/colors-hyprland.conf" <<EOF
-general {
-    col.active_border = rgba(${color4#\#}ff) rgba(${color5#\#}ff) rgba(${color6#\#}ff) 45deg
-    col.inactive_border = rgba(${color0#\#}aa)
-}
-EOF
-    hyprctl keyword general:col.active_border "rgba(${color4#\#}ff) rgba(${color5#\#}ff) rgba(${color6#\#}ff) 45deg" >/dev/null 2>&1 || true
-    hyprctl keyword general:col.inactive_border "rgba(${color0#\#}aa)" >/dev/null 2>&1 || true
+    HYPR_COLORS="hl.config({ general = { col = {
+    active_border   = { colors = { \"rgba(${color4#\#}ff)\", \"rgba(${color5#\#}ff)\", \"rgba(${color6#\#}ff)\" }, angle = 45 },
+    inactive_border = \"rgba(${color0#\#}aa)\",
+} } })"
+    printf '%s\n' "$HYPR_COLORS" > "$HOME/.cache/wal/colors-hyprland.lua"
+    hyprctl eval "$HYPR_COLORS" >/dev/null 2>&1 || true
 fi
 
 # Recolorea el logo de fastfetch al acento de la nueva paleta pywal
 "$HOME/.config/fastfetch/recolor-logo.sh" >/dev/null 2>&1 || true
 
 # Reiniciar AGS para forzar la carga de los nuevos colores pywal.
-hyprctl dispatch exec "ags quit; sleep 0.5; ags run" 2>/dev/null || true
+hyprctl dispatch "hl.dsp.exec_cmd('ags quit; sleep 0.5; ags run')" 2>/dev/null || true
 kitty @ --to unix:/tmp/kitty set-colors --all "$HOME/.cache/wal/colors-kitty.conf" 2>/dev/null || true

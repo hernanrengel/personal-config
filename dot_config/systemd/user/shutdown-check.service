@@ -1,0 +1,13 @@
+[Unit]
+Description=Revisa si la batería se vació durante el último apagado
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+# esperar a que AGS esté listo para mostrar notificaciones
+ExecStartPre=/usr/bin/sleep 20
+ExecStart=%h/.local/bin/shutdown-check.sh
+
+[Install]
+WantedBy=graphical-session.target

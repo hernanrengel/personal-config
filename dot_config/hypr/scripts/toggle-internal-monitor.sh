@@ -62,7 +62,7 @@ detect_backlight_dev() {
 # Read current brightness percentage (0-100) using brightnessctl or sysfs.
 get_brightness_pct() {
   if [[ -n "$BRIGHT_BIN" ]]; then
-    "$BRIGHT_BIN" -m | awk -F, '$2 ~ /backlight/ {print $4}' | tr -d '()%'
+    "$BRIGHT_BIN" -m ${1:+-d "$1"} | awk -F, '$2 ~ /backlight/ {print $4}' | tr -d '()%'
     return
   fi
   local dev="$1"
@@ -76,7 +76,7 @@ get_brightness_pct() {
 set_brightness_pct() {
   local pct="$1"
   if [[ -n "$BRIGHT_BIN" ]]; then
-    "$BRIGHT_BIN" set "${pct}%">/dev/null 2>&1 || true
+    "$BRIGHT_BIN" ${2:+-d "$2"} set "${pct}%" >/dev/null 2>&1 || true
     return
   fi
   # sysfs fallback (may require permissions)
@@ -122,11 +122,11 @@ fade_to() {
 
 # ------------- enable/disable ------------
 enable_internal() {
-  hyprctl keyword monitor "${INTERNAL},${EXPLICIT_MODE},${EXPLICIT_POS},${EXPLICIT_SCALE}" >/dev/null 2>&1 || \
-  hyprctl keyword monitor "${INTERNAL},preferred,auto,1" >/dev/null 2>&1 || true
+  hyprctl eval "hl.monitor({ output = '${INTERNAL}', disabled = false, mode = '${EXPLICIT_MODE}', position = '${EXPLICIT_POS}', scale = ${EXPLICIT_SCALE} })" >/dev/null 2>&1 || \
+  hyprctl eval "hl.monitor({ output = '${INTERNAL}', disabled = false, mode = 'preferred', position = 'auto', scale = 1 })" >/dev/null 2>&1 || true
 
   # DPMS poke + brief wait so the panel binds before fade-in
-  hyprctl dispatch dpms on "${INTERNAL}" >/dev/null 2>&1 || true
+  hyprctl dispatch "hl.dsp.dpms({ monitor = '${INTERNAL}', action = 'on' })" >/dev/null 2>&1 || true
   sleep 0.15
 
   # Fade in (to 100%)
@@ -145,8 +145,17 @@ disable_internal() {
   fi
 
   # Fade out first (to 0%), then disable the output
+  local sysdev prev
+  sysdev="$(detect_backlight_dev)"
+  prev="$(get_brightness_pct "$sysdev")"
+  (( ${prev:-0} < 10 )) && prev=50
   fade_to 0
-  hyprctl keyword monitor "${INTERNAL},disable" >/dev/null
+  hyprctl eval "hl.monitor({ output = '${INTERNAL}', disabled = true })" >/dev/null
+
+  # Restore the backlight while the panel is off, so systemd-backlight does not
+  # save 0 at shutdown and boot with a black screen.
+  sleep 0.3
+  set_brightness_pct "$prev" "$sysdev"
 }
 
 # --------------- waybar JSON --------------

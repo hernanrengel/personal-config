@@ -23,9 +23,19 @@
     "kilo-code.new.agentManagerOpen",
     "kilo-code.new.agentManager.showTerminal",
     "kilo-code.new.agentManager.previousTerminal",
-    "kilo-code.new.agentManager.nextTerminal"
+    "kilo-code.new.agentManager.nextTerminal",
   ],
   "claudeCode.preferredLocation": "panel",
   "http.systemCertificatesNode": true,
   "kilo-code.new.agentWorkStyle": "unset",
+  "workbench.editor.enablePreview": false,
+  "[markdown]": {
+    "editor.wordWrap": "on"
+  },
+  "workbench.editor.wrapTabs": false,
+  "markdownInline.live.wrapTabs": false,
+  "workbench.editorAssociations": {
+    "*.md": "ipreview.live",
+    "*.markdown": "ipreview.live"
+  },
 }

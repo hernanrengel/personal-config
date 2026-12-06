@@ -12,3 +12,7 @@ scripts/google_token.json
 # Exclude system files
 .DS_Store
 Thumbs.db
+
+# Local backups and Python bytecode
+*.bak-*
+__pycache__/

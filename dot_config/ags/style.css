@@ -122,6 +122,7 @@ tooltip label {
 #custom-media-next,
 #custom-monitor-toggle, 
 #custom-super-drag, 
+#custom-idle-inhibitor,
 #custom-kb-backlight,
 #custom-notif, 
 #custom-power {
@@ -249,11 +250,13 @@ tooltip label {
 #custom-bluetooth       { color: @wb-accent2; }
 #custom-monitor-toggle  { color: @wb-accent2; }
 #custom-super-drag      { color: @wb-accent2; }
+#custom-idle-inhibitor  { color: @wb-accent2; }
 #custom-kb-backlight    { color: @wb-accent2; }
 #custom-gpu-mode        { color: @wb-accent2; }
 
 /* Off States */
 #custom-super-drag.off, 
+#custom-idle-inhibitor.off,
 #custom-monitor-toggle.single,
 #custom-kb-backlight.off { 
   color: alpha(@wb-muted, 0.5); 
@@ -334,6 +337,7 @@ tooltip label {
 #custom-gpu-mode:hover,
 #custom-monitor-toggle:hover, 
 #custom-super-drag:hover, 
+#custom-idle-inhibitor:hover,
 #custom-kb-backlight:hover {
   text-shadow: 0 0 10px alpha(@wb-accent2, 0.8);
   color: @wb-fg;
@@ -1226,4 +1230,89 @@ window#osd {
 }
 .media-controls button:hover {
     color: @wb-accent;
+}
+
+/* Wi-Fi section (Connectivity Dashboard) */
+.wifi-scroll {
+  min-width: 300px;
+}
+
+.wifi-row {
+  padding: 8px 10px;
+}
+
+.wifi-signal {
+  color: @wb-accent;
+  font-size: 16px;
+  min-width: 20px;
+}
+
+.wifi-sub {
+  font-size: 10px;
+  color: alpha(@wb-fg, 0.45);
+}
+
+.wifi-sub.error {
+  color: @crit;
+}
+
+.wifi-lock {
+  color: alpha(@wb-fg, 0.4);
+  font-size: 12px;
+}
+
+.wifi-refresh-btn,
+.wifi-disconnect-btn,
+.wifi-eye-btn {
+  background: transparent;
+  color: alpha(@wb-fg, 0.6);
+  border: none;
+  border-radius: 10px;
+  padding: 4px 8px;
+}
+
+.wifi-refresh-btn:hover,
+.wifi-eye-btn:hover {
+  color: @wb-accent;
+  background-color: alpha(@wb-accent, 0.12);
+}
+
+.wifi-disconnect-btn:hover {
+  color: @crit;
+  background-color: alpha(@crit, 0.15);
+}
+
+.wifi-pw-card {
+  background-color: alpha(@wb-accent, 0.06);
+  border: 1px solid alpha(@wb-accent, 0.25);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.wifi-pw-entry {
+  background-color: alpha(@wb-fg, 0.06);
+  color: @wb-fg;
+  border: 1px solid alpha(#ffffff, 0.08);
+  border-radius: 10px;
+  padding: 6px 10px;
+  caret-color: @wb-accent;
+}
+
+.wifi-pw-entry:focus {
+  border-color: alpha(@wb-accent, 0.6);
+}
+
+.wifi-connect-btn {
+  background-color: alpha(@wb-accent, 0.2);
+  border-color: alpha(@wb-accent, 0.5);
+}
+
+.wifi-row.connected {
+  background-color: alpha(@wb-accent, 0.14);
+  border: 1px solid alpha(@wb-accent, 0.3);
+  color: @wb-fg;
+}
+
+.wifi-row.connected .wifi-sub {
+  color: @wb-accent;
 }

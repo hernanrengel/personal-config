@@ -114,6 +114,11 @@ app.start({
       const state = getMonitorState(monitor)
       state.setNotifVisible(!state.notifVisible())
       response("ok")
+    } else if (argv.includes("toggle-wifi")) {
+      const monitor = getActiveMonitor()
+      const state = getMonitorState(monitor)
+      state.setConnVisible(!state.connVisible())
+      response("ok")
     } else if (argv.includes("toggle-control-center")) {
       const monitor = getActiveMonitor()
       const state = getMonitorState(monitor)

@@ -1,0 +1,11 @@
+[Unit]
+Description=Detecta caídas de la NVIDIA del bus PCIe e intenta recuperarla
+After=supergfxd.service
+
+[Service]
+ExecStart=/usr/local/bin/nvidia-watchdog.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

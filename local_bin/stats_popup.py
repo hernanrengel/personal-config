@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import gi, psutil, threading, os, signal, subprocess
 
-PIDFILE = "/tmp/stats_popup.pid"
+PIDFILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "stats_popup.pid")
 
 def cleanup(*_):
     try: os.remove(PIDFILE)

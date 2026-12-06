@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reads /proc/net/dev, diffs against last saved reading, outputs ↓/↑ speed
-CACHE="/tmp/netspeed_prev"
+CACHE="${XDG_RUNTIME_DIR:-/tmp}/netspeed_prev"
 
 # Sum bytes across all non-loopback interfaces
 read_bytes() {

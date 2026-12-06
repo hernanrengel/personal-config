@@ -56,6 +56,18 @@ export default function PowerMenu(gdkmonitor: Gdk.Monitor) {
                                 </box>
                             </button>
 
+                            {/* Switch User */}
+                            <button
+                                class="power-btn switch-user"
+                                onClicked={() => handleAction("/opt/dotfiles/local_bin/switch-user.sh")}
+                                tooltipText="Switch User"
+                            >
+                                <box vertical={true} spacing={8} halign={Gtk.Align.CENTER} valign={Gtk.Align.CENTER}>
+                                    <label class="power-icon" label="󰀉" />
+                                    <label class="power-label" label="Switch" />
+                                </box>
+                            </button>
+
                             {/* Suspend */}
                             <button
                                 class="power-btn suspend"
@@ -71,7 +83,7 @@ export default function PowerMenu(gdkmonitor: Gdk.Monitor) {
                             {/* Logout */}
                             <button
                                 class="power-btn logout"
-                                onClicked={() => handleAction("hyprctl dispatch exit")}
+                                onClicked={() => handleAction("hyprctl dispatch 'hl.dsp.exit()'")}
                                 tooltipText="Log Out Session"
                             >
                                 <box vertical={true} spacing={8} halign={Gtk.Align.CENTER} valign={Gtk.Align.CENTER}>

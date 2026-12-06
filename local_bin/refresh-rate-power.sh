@@ -51,7 +51,7 @@ sys.exit(0 if m and round(m[0]['refreshRate']) == $hz else 1)"; then
     fi
 
     echo -e "${YELLOW}Cambiando $INTERNAL a ${mode}${NC}"
-    hyprctl keyword monitor "$INTERNAL,$mode,$POS,$SCALE" >/dev/null
+    hyprctl eval "hl.monitor({ output = '$INTERNAL', mode = '$mode', position = '$POS', scale = $SCALE })" >/dev/null
     echo -e "${GREEN}Listo${NC}"
 }
 

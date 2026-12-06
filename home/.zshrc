@@ -117,7 +117,7 @@ export ANDROID_SDK_ROOT=$HOME/Android/Sdk
 export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH
 export CHROME_EXECUTABLE=/usr/bin/google-chrome-stable
 
-[ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+command -v fzf >/dev/null && source <(fzf --zsh)
 
 # zoxide (mejor z - directorio inteligente)
 if command -v zoxide &>/dev/null; then
@@ -164,7 +164,7 @@ export PATH="$HOME/.local/bin:$PATH"
 export GOPATH=$HOME/go
 export PATH=$PATH:$GOPATH/bin
 
-alias nvidia-run='__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia'
+alias nvidia-run='__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json'
 
 # Generated for envman. Do not edit.
 [ -s "$HOME/.config/envman/load.sh" ] && source "$HOME/.config/envman/load.sh"
@@ -188,4 +188,13 @@ hon() {
   __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json \
   __VK_LAYER_NV_optimus=NVIDIA_only WINEPREFIX="$HOME/Games/juvio" WINEDEBUG=-all \
   wine "$HOME/Games/juvio/drive_c/Games/Juvio/bin/juvio.exe" >/tmp/juvio.log 2>&1 &
+}
+
+# Claude con Telegram en los dos sentidos (plugin activo solo en esta sesión).
+# Uso: claude-tg            -> sesión nueva
+#      claude-tg --resume   -> elegir una conversación existente (p. ej. la del panel de VS Code)
+#      claude-tg -c         -> seguir la más reciente de esta carpeta
+claude-tg() {
+  claude --settings '{"enabledPlugins":{"telegram@claude-plugins-official":true}}' \
+    --channels plugin:telegram@claude-plugins-official "$@"
 }

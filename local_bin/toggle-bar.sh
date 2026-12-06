@@ -6,7 +6,7 @@ if pgrep -f 'gjs.*[a]gs' >/dev/null; then
     pkill -f 'gjs.*[a]gs' || true
     sleep 0.8
     # Inicia Waybar en segundo plano
-    setsid nohup waybar >/tmp/waybar.log 2>&1 < /dev/null &
+    setsid nohup waybar >${XDG_RUNTIME_DIR:-/tmp}/waybar.log 2>&1 < /dev/null &
     disown
     echo "✓ Waybar activado."
 elif pgrep -x waybar >/dev/null; then
@@ -14,12 +14,12 @@ elif pgrep -x waybar >/dev/null; then
     pkill -x waybar || true
     sleep 0.8
     # Inicia AGS en segundo plano
-    setsid nohup ags run >/tmp/ags.log 2>&1 < /dev/null &
+    setsid nohup ags run >${XDG_RUNTIME_DIR:-/tmp}/ags.log 2>&1 < /dev/null &
     disown
     echo "✓ AGS activado."
 else
     # Si ninguno está corriendo, inicia Waybar por defecto
     echo "Iniciando Waybar por defecto..."
-    setsid nohup waybar >/tmp/waybar.log 2>&1 < /dev/null &
+    setsid nohup waybar >${XDG_RUNTIME_DIR:-/tmp}/waybar.log 2>&1 < /dev/null &
     disown
 fi

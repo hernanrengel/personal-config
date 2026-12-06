@@ -1,7 +1,7 @@
 #!/bin/bash
 
-PID_FILE="/tmp/wf_recording.pid"
-STATUS_FILE="/tmp/wf_recording_status"
+PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/wf_recording.pid"
+STATUS_FILE="${XDG_RUNTIME_DIR:-/tmp}/wf_recording_status"
 VIDEOS_DIR="$HOME/Videos"
 
 # Asegurar que el directorio existe
@@ -21,10 +21,10 @@ start_recording() {
     FILENAME="$VIDEOS_DIR/Grabacion-$(date +%Y%m%d-%H%M%S).mp4"
     
     if [ -n "$GEOMETRY" ]; then
-        wf-recorder -a -g "$GEOMETRY" -f "$FILENAME" > /tmp/wf-recorder.log 2>&1 &
+        wf-recorder -a -g "$GEOMETRY" -f "$FILENAME" > ${XDG_RUNTIME_DIR:-/tmp}/wf-recorder.log 2>&1 &
         notify-send -u normal -t 3000 -i media-record "Grabación de Área Iniciada" "Capturando la zona seleccionada..."
     else
-        wf-recorder -a -f "$FILENAME" > /tmp/wf-recorder.log 2>&1 &
+        wf-recorder -a -f "$FILENAME" > ${XDG_RUNTIME_DIR:-/tmp}/wf-recorder.log 2>&1 &
         notify-send -u normal -t 3000 -i media-record "Grabación Iniciada" "Capturando pantalla completa..."
     fi
     
